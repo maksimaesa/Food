@@ -1,0 +1,6 @@
+{
+  "name": "СтаффКухня — Учёт питания персонала",
+  "description": "Учёт затрат на питание персонала: списание продуктов с автоподсчётом суммы, справочник цен, обновление цен по фото накладной через OCR и локальное хранение.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
