@@ -37,12 +37,15 @@ import type {
   WriteOffItem,
 } from './types';
 
-const BASE_NAV_ITEMS: Array<{ id: TabId | 'requests'; label: string; shortLabel: string; icon: typeof ClipboardList }> = [
+// FIX FOR IOS TEST: Added your special tab here, suka
+const BASE_NAV_ITEMS: Array<{ id: TabId | 'requests' | 'pidrka'; label: string; shortLabel: string; icon: typeof ClipboardList }> = [
   { id: 'writeoff', label: 'Списание', shortLabel: 'Списание', icon: ClipboardList },
   { id: 'requests', label: 'Заявки', shortLabel: 'Заявки', icon: CheckSquare },
   { id: 'ocr', label: 'Накладная', shortLabel: 'Накладная', icon: ScanLine },
   { id: 'catalog', label: 'Справочник', shortLabel: 'Справочник', icon: BookOpen },
   { id: 'reports', label: 'Отчёт', shortLabel: 'Отчёт', icon: BarChart3 },
+  // ТВОЯ ВКЛАДКА ДЛЯ ПРОВЕРКИ СИНХРОНИЗАЦИИ, БЛЯДЬ
+  { id: 'pidrka', label: 'Пидрка (228)', shortLabel: '228', icon: ClipboardList }, 
 ];
 
 const MOBILE_GRID_COLS: Record<number, string> = {
@@ -51,10 +54,11 @@ const MOBILE_GRID_COLS: Record<number, string> = {
   3: 'grid-cols-3',
   4: 'grid-cols-4',
   5: 'grid-cols-5',
+  6: 'grid-cols-6',
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabId | 'requests'>('writeoff');
+  const [activeTab, setActiveTab] = useState<TabId | 'requests' | 'pidrka'>('writeoff');
   const [database, setDatabase] = useState<AppDatabase | null>(null);
   const [draftLines, setDraftLines] = useState<DraftLine[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -71,13 +75,10 @@ export default function App() {
     setDatabase(next);
   };
 
-  // Capture invite room parameter from URL on initial mount
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const groupParam = params.get('group');
-    if (groupParam) {
-      setSyncRoomId(groupParam);
-    }
+    if (groupParam) setSyncRoomId(groupParam);
   }, []);
 
   // FIX FOR IOS: Robust sync effect with forced reconnection and read-unlock
@@ -91,13 +92,11 @@ export default function App() {
       if (!active) return;
       
       const prev = databaseRef.current;
-      // Preserve local products if remote room was initialized only from a staff request before admin synced
       const merged: AppDatabase =
         remote.products.length === 0 && prev && prev.products.length > 0
           ? { ...remote, products: prev.products }
           : remote;
 
-      // Less strict comparison to prevent iOS from missing updates due to timestamp precision issues
       if (prev && prev.updatedAt && merged.updatedAt) {
         const sameTime = prev.updatedAt === merged.updatedAt;
         const sameLengths = 
@@ -153,7 +152,6 @@ export default function App() {
       const localDb = await loadDatabase();
       if (!active) return;
 
-      // FIX: Retry cloud fetch on initial load
       let remote: AppDatabase | null = null;
       try {
         remote = await fetchWithRetry(() => fetchCloudDatabase(roomId), 3, 1500);
@@ -174,7 +172,6 @@ export default function App() {
         return;
       }
 
-      // Fallback: If cloud empty but user exists, keep local DB visible immediately
       setSyncedDatabase(localDb);
       if (currentUser.role === 'admin' && isOnlineRef.current) {
         await pushCloudDatabase(roomId, localDb);
@@ -183,7 +180,6 @@ export default function App() {
 
     void syncInitial();
 
-    // Subscribe to SSE
     sseUnsubscribeRef.current = subscribeToCloudRoom(roomId, applyRemoteIfFresh, () => {
       void loadUsersList();
     });
@@ -568,4 +564,9 @@ export default function App() {
 
   const handleRejectUser = async (id: string): Promise<{ ok: boolean; error?: string }> => {
     const res = await decideUserRegistration(id, 'reject');
-    if (
+    if (!res.ok) return { ok: false, error: res.error };
+    if (res.users) setManagedUsers(res.users);
+    return { ok: true };
+  };
+
+  const handleDeleteUser = async (id: string): Promise<{ ok: boolean; error?: string
